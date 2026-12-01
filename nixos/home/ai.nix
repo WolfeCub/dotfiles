@@ -8,8 +8,7 @@ _: {
     home.packages = with pkgs; [
       unstable.claude-code
       unstable.opencode
-      unstable.herdr-desktop
-      unstable.herdr-core
+      unstable.tuicr
     ];
 
     home.file.".claude/themes".source = dfRoot + /claude/.claude/themes;

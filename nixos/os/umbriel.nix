@@ -162,8 +162,8 @@
           "Mod+J" = "window-focus-or-output-down";
           "Mod+K" = "window-focus-or-output-up";
 
-          "Mod+Ctrl+H" = "window-swap-left";
-          "Mod+Ctrl+L" = "window-swap-right";
+          "Mod+Ctrl+H" = "window-move-or-output-left";
+          "Mod+Ctrl+L" = "window-move-or-output-right";
           "Mod+Ctrl+J" = "window-swap-down";
           "Mod+Ctrl+K" = "window-swap-up";
           "Mod+Ctrl+Shift+H" = "window-move-to-output-left";

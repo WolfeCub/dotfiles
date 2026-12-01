@@ -102,5 +102,6 @@
     programs.nix-ld.enable = true;
 
     boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-bore-lto-x86_64-v3;
+    networking.interfaces.enp6s0.wakeOnLan.enable = true;
   };
 }

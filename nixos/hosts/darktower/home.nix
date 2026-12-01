@@ -11,7 +11,6 @@
         ai
         firefox
         neovim
-        rio
         fonts
         mangoConfig
         umbrielConfig
@@ -34,7 +33,7 @@
       };
     in
       with pkgs; [
-        rio
+        wl-clipboard
         chromium
         orca-slicer-wrapped
         inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.submersion

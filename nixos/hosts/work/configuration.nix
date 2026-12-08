@@ -75,6 +75,7 @@
     networking.hostName = "vital-nix-orb";
 
     nix.settings.experimental-features = ["nix-command" "flakes"];
+    nix.channel.enable = false;
     programs.nix-ld.enable = true;
 
     services.lspmux = {

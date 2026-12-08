@@ -24,6 +24,6 @@ _: {
 
     home.mergeJson.".pi/agent/settings.json" = lib.importJSON (dfRoot + /pi/.pi/agent/settings.json);
     home.file.".pi/agent/extensions/llama-swap.ts".source = dfRoot + /pi/.pi/agent/extensions/llama-swap.ts;
-    home.mergeJson.".pi/agent/pi-warden/config.json" = lib.importJSON (dfRoot + /pi/.pi/agent/pi-warden/config.json);
+    home.file.".pi/agent/extensions/pi-automode-classifier/config.json".source = dfRoot + /pi/.pi/agent/extensions/pi-automode-classifier/config.json;
   };
 }

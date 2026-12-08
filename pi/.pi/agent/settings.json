@@ -3,5 +3,5 @@
   "defaultProvider": "llama-swap",
   "defaultModel": "qwen4-35b",
   "enableInstallTelemetry": false,
-  "packages": ["npm:pi-warden@2"]
+  "packages": ["npm:cc-safety-net@2", "npm:pi-automode-classifier@0.5"]
 }

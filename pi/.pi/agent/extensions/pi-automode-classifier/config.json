@@ -1,0 +1,19 @@
+{
+  "classifier": {
+    "provider": "llama-swap",
+    "model": "kev-0.8b"
+  },
+  "credentialPaths": [
+    "~/.password-store",
+    "~/.config/sops",
+    "~/.local/share/pki",
+    "~/.config/chromium",
+    "~/.config/gh/hosts.yml",
+    "~/.config/helm/repositories.yaml",
+    "~/.config/containers/auth.json",
+    "~/.pi/agent/auth.json",
+    "~/.claude/.credentials.json",
+    "~/.local/share/opencode/auth.json",
+    "~/.local/share/atuin/key"
+  ]
+}

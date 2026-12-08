@@ -3,5 +3,5 @@
   "defaultProvider": "llama-swap",
   "defaultModel": "qwen4-35b",
   "enableInstallTelemetry": false,
-  "packages": ["npm:@gotgenes/pi-permission-system@46"]
+  "packages": ["npm:pi-warden@2"]
 }

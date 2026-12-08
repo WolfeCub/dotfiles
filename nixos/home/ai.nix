@@ -8,7 +8,13 @@ _: {
     home.packages = with pkgs; [
       unstable.claude-code
       unstable.opencode
-      unstable.pi-coding-agent
+      # pi shells out to npm to install `packages` from settings.json.
+      (symlinkJoin {
+        name = "pi-coding-agent";
+        paths = [unstable.pi-coding-agent];
+        nativeBuildInputs = [makeWrapper];
+        postBuild = "wrapProgram $out/bin/pi --prefix PATH : ${lib.makeBinPath [nodejs]}";
+      })
       unstable.tuicr
     ];
 
@@ -18,7 +24,6 @@ _: {
 
     home.mergeJson.".pi/agent/settings.json" = lib.importJSON (dfRoot + /pi/.pi/agent/settings.json);
     home.file.".pi/agent/extensions/llama-swap.ts".source = dfRoot + /pi/.pi/agent/extensions/llama-swap.ts;
-    # Last matching rule wins; mergeJson would sort the rules alphabetically.
-    home.file.".pi/agent/extensions/pi-permission-system/config.json".source = dfRoot + /pi/.pi/agent/extensions/pi-permission-system/config.json;
+    home.mergeJson.".pi/agent/pi-warden/config.json" = lib.importJSON (dfRoot + /pi/.pi/agent/pi-warden/config.json);
   };
 }

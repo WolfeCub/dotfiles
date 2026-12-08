@@ -8,18 +8,17 @@ _: {
     home.packages = with pkgs; [
       unstable.claude-code
       unstable.opencode
+      unstable.pi-coding-agent
       unstable.tuicr
     ];
 
     home.file.".claude/themes".source = dfRoot + /claude/.claude/themes;
 
-    # Nix keys win; machine-local keys (plugins, marketplaces) are left alone.
-    home.activation.claudeSettings = lib.hm.dag.entryAfter ["writeBoundary"] ''
-      f="$HOME/.claude/settings.json"
-      mkdir -p "$HOME/.claude"
-      [ -s "$f" ] || echo '{}' > "$f"
-      ${lib.getExe pkgs.jq} -s '.[0] * .[1]' "$f" ${dfRoot + /claude/.claude/settings.json} > "$f.tmp"
-      mv "$f.tmp" "$f"
-    '';
+    home.mergeJson.".claude/settings.json" = lib.importJSON (dfRoot + /claude/.claude/settings.json);
+
+    home.mergeJson.".pi/agent/settings.json" = lib.importJSON (dfRoot + /pi/.pi/agent/settings.json);
+    home.file.".pi/agent/extensions/llama-swap.ts".source = dfRoot + /pi/.pi/agent/extensions/llama-swap.ts;
+    # Last matching rule wins; mergeJson would sort the rules alphabetically.
+    home.file.".pi/agent/extensions/pi-permission-system/config.json".source = dfRoot + /pi/.pi/agent/extensions/pi-permission-system/config.json;
   };
 }

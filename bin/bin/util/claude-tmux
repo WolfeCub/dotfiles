@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# desc: Claude Code status in tmux tabs
+# desc: Claude Code status and navigation in tmux
 #
-# claude-tmux init            install tmux hook and M-a binding (run from .tmux.conf)
+# claude-tmux init            install tmux hook and M-a/M-s bindings (run from .tmux.conf)
 # claude-tmux hook            Claude lifecycle hooks, JSON on stdin
 # claude-tmux statusline      Claude statusLine command, JSON on stdin
 # claude-tmux next <session>  jump to the next window waiting on you
+# claude-tmux pick            fzf picker over Claude panes in all sessions
 # claude-tmux seen <window>   clear the unread dot on a window
 #
 # Options written, each already rendered for the status bar:
@@ -99,6 +100,33 @@ next() {
     fi
 }
 
+pick() {
+    local target
+    target=$(
+        tmux list-panes -a -f '#{@claude}' -F '#{pane_id}	#{@claude_state}	#{session_name}:#{window_index}	#{pane_current_path}	#{pane_title}' |
+            awk -F '\t' '
+                BEGIN {
+                    rank["needs"] = 0; icon["needs"] = "\033[33m?\033[0m"
+                    rank["error"] = 1; icon["error"] = "\033[31me\033[0m"
+                    rank["done"] = 2; icon["done"] = "\033[32m●\033[0m"
+                    rank["working"] = 3; icon["working"] = "\033[34m✻\033[0m"
+                }
+                {
+                    path = $4
+                    if (index(path, ENVIRON["HOME"]) == 1) path = "~" substr(path, length(ENVIRON["HOME"]) + 1)
+                    title = $5
+                    sub(/^[^[:alnum:]]+ /, "", title)
+                    printf "%d\t%s\t%s %-6s %-30s %s\n", ($2 in rank ? rank[$2] : 4), $1, ($2 in icon ? icon[$2] : " "), $3, path, title
+                }' |
+            sort -s -n -k1,1 | cut -f2- |
+            fzf --ansi --reverse --no-sort --delimiter='\t' --with-nth=2 --accept-nth=1 \
+                --preview='tmux capture-pane -ep -t {1}' --preview-window=down,60%,follow
+    )
+    if [ -n "$target" ]; then
+        tmux switch-client -t "$target"
+    fi
+}
+
 seen() {
     if [ "$(tmux show -wv -t "$1" @claude_state 2>/dev/null)" = done ]; then
         set_state "$1" ""
@@ -108,9 +136,10 @@ seen() {
 init() {
     tmux set-hook -g session-window-changed[50] "run-shell -b '$0 seen #{window_id}'"
     tmux bind -n M-a run-shell "$0 next '#{session_id}'"
+    tmux bind -n M-s display-popup -E -w 80% -h 80% "$0 pick"
 }
 
 case "$1" in
-    init | next | seen) "$@" ;;
+    init | next | pick | seen) "$@" ;;
     hook | statusline) [ -z "$pane" ] || "$1" ;;
 esac

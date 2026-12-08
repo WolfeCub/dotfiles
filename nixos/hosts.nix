@@ -35,7 +35,10 @@
 
         extraSpecialArgs = {inherit inputs dfRoot;};
 
-        modules = [homeModules.${name}];
+        modules = [
+          homeModules.merge-json
+          homeModules.${name}
+        ];
       });
 in {
   flake.nixosConfigurations = lib.mapAttrs mkNixos hosts;

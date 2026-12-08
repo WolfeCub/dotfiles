@@ -4,6 +4,7 @@
       shell
       neovim
       ai
+      rex
     ];
   };
 }

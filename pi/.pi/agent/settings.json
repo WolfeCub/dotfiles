@@ -1,0 +1,7 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "defaultProvider": "llama-swap",
+  "defaultModel": "qwen4-35b",
+  "enableInstallTelemetry": false,
+  "packages": ["npm:@gotgenes/pi-permission-system@46"]
+}

@@ -89,4 +89,15 @@ return {
     end,
 },
 
+{
+    'georgeguimaraes/review.nvim',
+    version = '*',
+    dependencies = {
+        'esmuellert/codediff.nvim',
+        'MunifTanjim/nui.nvim',
+    },
+    event = 'VeryLazy',
+    opts = {},
+},
+
 }

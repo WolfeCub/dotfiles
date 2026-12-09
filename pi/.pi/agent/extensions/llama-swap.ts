@@ -1,12 +1,24 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
+import { getAgentDir, type ExtensionAPI, type ProviderModelConfig } from "@earendil-works/pi-coding-agent";
+
+interface Auth {
+  "llama-swap": { key: string; env: { LLAMA_BASE_URL: string } };
+}
+
+interface LlamaSwapModel {
+  id: string;
+  context_length: number;
+  capabilities?: { vision?: boolean };
+}
 
 // Decision models answer on /v1/systemone, not chat completions.
 const CLASSIFIERS = new Set(["kev-0.8b"]);
+const FREE = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 
 export default async function (pi: ExtensionAPI) {
-  const auth = JSON.parse(readFileSync(join(getAgentDir(), "auth.json"), "utf8"));
+  const auth: Auth = JSON.parse(readFileSync(join(getAgentDir(), "auth.json"), "utf8"));
   const { key, env } = auth["llama-swap"];
   const SERVER = env.LLAMA_BASE_URL;
 
@@ -14,9 +26,11 @@ export default async function (pi: ExtensionAPI) {
     headers: { Authorization: `Bearer ${key}` },
     signal: AbortSignal.timeout(3000),
   });
-  const { data } = await res.json();
-  const chat = data.filter((m: any) => !CLASSIFIERS.has(m.id));
-  const classifiers = data.filter((m: any) => CLASSIFIERS.has(m.id));
+  const { data }: { data: LlamaSwapModel[] } = await res.json();
+  const chatModels = data.filter((m) => !CLASSIFIERS.has(m.id));
+  const classifierModels = data.filter((m) => CLASSIFIERS.has(m.id));
+  // Extensions can't import pi-ai/api/*.
+  const typesafe = builtinProviders().find((p) => p.id === "typesafe")!;
 
   pi.registerProvider("llama-swap", {
     name: "llama-swap",
@@ -24,17 +38,17 @@ export default async function (pi: ExtensionAPI) {
     apiKey: key,
     api: "openai-completions",
     models: [
-      ...classifiers.map((m: any) => ({
+      ...classifierModels.map((m): ProviderModelConfig => ({
         id: m.id,
         name: m.id,
-        type: "classifier" as const,
+        type: "classifier",
         api: "typesafe-system-one",
         baseUrl: `${SERVER}/upstream/${m.id}/v1`,
         input: ["text"],
         contextWindow: m.context_length,
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        cost: FREE,
       })),
-      ...chat.map((m: any) => ({
+      ...chatModels.map((m): ProviderModelConfig => ({
         id: m.id,
         name: m.id,
         // llama-swap doesn't report thinking support.
@@ -43,7 +57,7 @@ export default async function (pi: ExtensionAPI) {
         input: m.capabilities?.vision ? ["text", "image"] : ["text"],
         contextWindow: m.context_length,
         maxTokens: m.context_length,
-        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        cost: FREE,
         // Same compat pi's built-in llama.cpp provider uses.
         compat: {
           supportsStore: false,
@@ -54,5 +68,8 @@ export default async function (pi: ExtensionAPI) {
         },
       })),
     ],
+    classifiers: {
+      "typesafe-system-one": { classify: typesafe.classify! },
+    },
   });
 }

@@ -6,5 +6,7 @@
       ai
       rex
     ];
+
+    llmfiles.profile = "work";
   };
 }

@@ -75,18 +75,63 @@ hook() {
     esac
 }
 
+# pct_color <percent>: green, yellow from 50, red from 80
+pct_color() {
+    local p=${1%.*}
+    if [ "$p" -ge 80 ]; then printf 31; elif [ "$p" -ge 50 ]; then printf 33; else printf 32; fi
+}
+
+# time_left <epoch>: e.g. 42m, 2h13m, 3d4h
+time_left() {
+    local s=$((${1%.*} - EPOCHSECONDS))
+    [ "$s" -lt 0 ] && s=0
+    if [ "$s" -ge 86400 ]; then printf '%dd%dh' $((s / 86400)) $((s % 86400 / 3600))
+    elif [ "$s" -ge 3600 ]; then printf '%dh%02dm' $((s / 3600)) $((s % 3600 / 60))
+    else printf '%dm' $((s / 60)); fi
+}
+
+# rate <label> <percent> <reset epoch>
+rate() {
+    [ -n "$2" ] || return 0
+    printf '\e[38;5;240m  │  \e[%sm\e[38;5;246m %s %.0f%%' "$(pct_color "$2")" "$1" "$2"
+    [ -n "$3" ] && printf '  ↻ %s' "$(time_left "$3")"
+    return 0
+}
+
 statusline() {
-    local ctx five
-    read -r ctx five < <(jq -r '[(.context_window.used_percentage // 0), (.rate_limits.five_hour.used_percentage // "")] | @tsv')
+    local ctx five five_at week week_at model dir
+    IFS=$'\x1f' read -r ctx five five_at week week_at model dir < <(jq -r '
+        [(.context_window.used_percentage // 0),
+         (.rate_limits.five_hour.used_percentage // ""),
+         (.rate_limits.five_hour.resets_at // ""),
+         (.rate_limits.seven_day.used_percentage // ""),
+         (.rate_limits.seven_day.resets_at // ""),
+         (.model.display_name // ""),
+         (.workspace.current_dir // .cwd // "")] | map(tostring) | join("\u001f")')
 
     # nf-md-circle_slice_1..8, filled in eighths
     local slices=($'\U000F0A9E' $'\U000F0A9F' $'\U000F0AA0' $'\U000F0AA1' $'\U000F0AA2' $'\U000F0AA3' $'\U000F0AA4' $'\U000F0AA5')
-    local fill="${slices[ctx * 8 / 101]} ${ctx}% "
-    tmux set -p -t "$pane" @claude_ctx "$fill" \; set -w -t "$pane" @claude_ctx "$fill"
+    local slice="${slices[ctx * 8 / 101]}"
 
-    if [ -n "$five" ]; then
-        tmux set -g @claude_5h "#[fg=colour173]✻#[default] ${five}% "
+    if [ -n "$pane" ]; then
+        tmux set -p -t "$pane" @claude_ctx "$slice ${ctx}% " \; set -w -t "$pane" @claude_ctx "$slice ${ctx}% "
+
+        if [ -n "$five" ]; then
+            tmux set -g @claude_5h "#[fg=colour173]✻#[default] ${five}% "
+        fi
     fi
+
+    printf '\e[35m\U000F06A9\e[38;5;246m %s' "$model"
+    printf '\e[38;5;240m  │  \e[%sm%s\e[38;5;246m %s%%' "$(pct_color "$ctx")" "$slice" "$ctx"
+    rate 5h "$five" "$five_at"
+    rate 7d "$week" "$week_at"
+    if [ -n "$dir" ]; then
+        local branch
+        branch=$(git -C "$dir" branch --show-current 2>/dev/null)
+        printf '\e[38;5;240m  │  \e[34m\e[38;5;246m %s' "${dir##*/}"
+        [ -n "$branch" ] && printf '  \e[32m\e[38;5;246m %s' "$branch"
+    fi
+    printf '\e[0m\n'
 }
 
 next() {
@@ -140,6 +185,6 @@ init() {
 }
 
 case "$1" in
-    init | next | pick | seen) "$@" ;;
-    hook | statusline) [ -z "$pane" ] || "$1" ;;
+    init | next | pick | seen | statusline) "$@" ;;
+    hook) [ -z "$pane" ] || "$1" ;;
 esac

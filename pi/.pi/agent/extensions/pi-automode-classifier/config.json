@@ -1,4 +1,5 @@
 {
+  "promptTimeoutMs": 0,
   "classifier": {
     "provider": "llama-swap",
     "model": "kev-0.8b"

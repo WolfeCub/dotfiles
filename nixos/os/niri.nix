@@ -104,7 +104,7 @@ _: {
 
       window-rules = [
         {
-          matches = [{app-id = "discord";}];
+          matches = [{app-id = "discord";} {app-id = "^com\\.discord\\.libdiscord$";}];
           open-on-output = monitors.vertical;
           open-fullscreen = true;
         }

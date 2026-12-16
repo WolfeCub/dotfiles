@@ -45,7 +45,8 @@
             repeat_delay = 230;
             repeat_rate = 40;
           };
-          focus.follows_mouse = true;
+          focus.follows_mouse = "sloppy";
+          cursor.follows_focus = true;
         };
 
         output = {
@@ -102,7 +103,7 @@
         };
 
         window_rule = let
-          discord = "^([Dd]iscord|[Vv]esktop|com[.]discordapp[.]Discord)$";
+          discord = "^([Dd]iscord|[Vv]esktop|com[.]discordapp[.]Discord|com[.]discord[.]libdiscord)$";
         in [
           # Reduces input lag for gaming. Only fullscreen windows can tear
           {tearing = true;}
@@ -132,18 +133,18 @@
           "Mod+slash" = "spawn vesktop-mute";
 
           # Workspace switching
-          "Mod+Shift+7" = "workspace-switch 1";
-          "Mod+bracketleft" = "workspace-switch 2";
-          "Mod+Shift+bracketleft" = "workspace-switch 3";
-          "Mod+Shift+bracketright" = "workspace-switch 4";
-          "Mod+Shift+9" = "workspace-switch 5";
+          "Mod+Shift+7" = "workspace-switch --index 1";
+          "Mod+bracketleft" = "workspace-switch --index 2";
+          "Mod+Shift+bracketleft" = "workspace-switch --index 3";
+          "Mod+Shift+bracketright" = "workspace-switch --index 4";
+          "Mod+Shift+9" = "workspace-switch --index 5";
 
           # Move window to workspace
-          "Mod+Ctrl+Shift+7" = "window-move-to-workspace 1";
-          "Mod+Ctrl+bracketleft" = "window-move-to-workspace 2";
-          "Mod+Ctrl+Shift+bracketleft" = "window-move-to-workspace 3";
-          "Mod+Ctrl+Shift+bracketright" = "window-move-to-workspace 4";
-          "Mod+Ctrl+Shift+9" = "window-move-to-workspace 5";
+          "Mod+Ctrl+Shift+7" = "window-move-to-workspace --index 1";
+          "Mod+Ctrl+bracketleft" = "window-move-to-workspace --index 2";
+          "Mod+Ctrl+Shift+bracketleft" = "window-move-to-workspace --index 3";
+          "Mod+Ctrl+Shift+bracketright" = "window-move-to-workspace --index 4";
+          "Mod+Ctrl+Shift+9" = "window-move-to-workspace --index 5";
 
           # Window bindings
           "Mod+Q" = "window-close";

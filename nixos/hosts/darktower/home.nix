@@ -37,6 +37,7 @@
         chromium
         orca-slicer-wrapped
         inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.submersion
+        inputs.rex-rune.packages.${pkgs.stdenv.hostPlatform.system}.default
         (writeShellScriptBin "vesktop-mute" ''
           dir="''${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is not set}/vesktop-global-mute"
           mkdir -p -m 700 "$dir"
@@ -48,6 +49,12 @@
       enable = true;
       discord.enable = false;
       vesktop.enable = true;
+
+      # Sunbird pins its own Phoenix build (stable channel on x86-64)
+      discord.phoenix = {
+        enable = true;
+        sunbird.enable = true;
+      };
 
       # Global mute toggle, triggered by vesktop-mute
       userPlugins.GlobalMute = dfRoot + /vesktop/globalMute;

@@ -82,7 +82,7 @@
         ];
 
         window_rule = let
-          discord = "app_id:^([Dd]iscord|[Vv]esktop|com\\.discordapp\\.Discord)$";
+          discord = "app_id:^([Dd]iscord|[Vv]esktop|com\\.discordapp\\.Discord|com\\.discord\\.libdiscord)$";
         in [
           # Auto fullscreen Discord on the vertical monitor
           "${discord},title:^(?!Discord Popout$),monitor:${monitors.vertical},is_fullscreen:1"

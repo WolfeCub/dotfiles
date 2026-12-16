@@ -101,7 +101,12 @@
 
     programs.nix-ld.enable = true;
 
+    services.gnome.gnome-keyring.enable = true;
+    security.pam.services.greetd.enableGnomeKeyring = true;
+
     boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-bore-lto-x86_64-v3;
+    # Blue Yeti goes silent after resume; disconnect it before suspend
+    boot.kernelParams = ["usbcore.quirks=046d:0ab7:m"];
     networking.interfaces.enp6s0.wakeOnLan.enable = true;
   };
 }

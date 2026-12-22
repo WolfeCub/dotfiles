@@ -17,6 +17,7 @@
         noctalia
         ghostty
         polkit
+        rex
       ]);
 
     home.packages = let
@@ -53,7 +54,7 @@
       # Sunbird pins its own Phoenix build (stable channel on x86-64)
       discord.phoenix = {
         enable = true;
-        sunbird.enable = true;
+        clientMod = "sunbird";
       };
 
       # Global mute toggle, triggered by vesktop-mute

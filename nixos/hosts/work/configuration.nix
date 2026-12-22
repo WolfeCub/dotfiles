@@ -9,6 +9,7 @@
     imports = with inputs.self.nixosModules; [
       # Include the default lxd configuration.
       "${modulesPath}/virtualisation/lxc-container.nix"
+      ai
       workPostgres
       workRemoteBuild
       workSoftwareWorkstation

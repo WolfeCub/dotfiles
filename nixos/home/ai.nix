@@ -1,4 +1,11 @@
 _: {
+  flake.nixosModules.ai = {
+    nix.settings = {
+      extra-substituters = ["https://cache.numtide.com"];
+      extra-trusted-public-keys = ["niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="];
+    };
+  };
+
   flake.homeModules.ai = {
     config,
     lib,
@@ -18,16 +25,16 @@ _: {
     config = lib.mkMerge [
       {
         home.packages = with pkgs; [
-          unstable.claude-code
-          unstable.opencode
+          llm-agents.claude-code
+          llm-agents.opencode
           # pi shells out to npm to install `packages` from settings.json.
           (symlinkJoin {
-            name = "pi-coding-agent";
-            paths = [unstable.pi-coding-agent];
+            name = "pi";
+            paths = [llm-agents.pi];
             nativeBuildInputs = [makeWrapper];
             postBuild = "wrapProgram $out/bin/pi --prefix PATH : ${lib.makeBinPath [nodejs]}";
           })
-          unstable.tuicr
+          llm-agents.tuicr
         ];
 
         home.file.".claude/themes".source = dfRoot + /claude/.claude/themes;

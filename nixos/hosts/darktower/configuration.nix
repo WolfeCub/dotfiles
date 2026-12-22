@@ -5,6 +5,7 @@
   flake.nixosModules.darktower = {pkgs, ...}: {
     imports = with inputs.self.nixosModules; [
       user
+      ai
       audio
       graphics
       games

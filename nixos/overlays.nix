@@ -14,6 +14,7 @@
             inherit (final.stdenv.hostPlatform) system;
             config.allowUnfree = true;
           };
+          llm-agents = inputs.llm-agents.packages.${final.stdenv.hostPlatform.system};
         })
 
         inputs.nix-cachyos-kernel.overlays.pinned

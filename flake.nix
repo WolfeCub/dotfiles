@@ -33,6 +33,8 @@
     umbriel.url = "github:noctalia-dev/umbriel/cachix";
     noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
 
+    llm-agents.url = "github:numtide/llm-agents.nix";
+
     nixos-wsl = {
       url = "github:nix-community/NixOS-WSL/main";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -43,7 +45,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    rex-rune.url = "github:shuv1337/rex-rune/v0.20.1";
+    rex-rune.url = "github:shuv1337/rex-rune/v0.23.1";
 
     nixcord = {
       url = "github:FlameFlag/nixcord";

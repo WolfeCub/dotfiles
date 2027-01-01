@@ -61,9 +61,34 @@ jobs:
         if: steps.cache.outputs.hit == 'false'
         run: nix build --no-link --print-build-logs $TARGETS
 
-      - name: Notify Discord on failure
-        if: failure()
+  # Separate job because logs aren't available until the build job finishes
+  notify:
+    needs: build
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Get error from build log
+        id: log
+        env:
+          GH_TOKEN: ${{ github.token }}
+          API: repos/${{ github.repository }}/actions
+        run: |
+          job=$(gh api "$API/runs/${{ github.run_id }}/jobs" --jq '.jobs[0].id')
+          {
+            echo 'text<<EOF'
+            echo '```'
+            gh api --allow-escape-sequences "$API/jobs/$job/logs" | cut -c30- | grep -B 30 '##\[error\]' | tail -n 30 | cut -c1-130
+            echo '```'
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Notify Discord
+        if: always()
         uses: sarisia/actions-status-discord@v1
         with:
           webhook: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          status: failure
           title: Kernel build
+          description: ${{ steps.log.outputs.text }}

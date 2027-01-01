@@ -22,11 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
-      # Submodules use SSH URLs, which the runner has no key for
+      # Submodules use SSH URLs, which the runner has no key for.
+      # No trailing slash: checkout unsets url."https://github.com/".insteadOf
       - name: Rewrite GitHub SSH URLs to HTTPS
-        run: |
-          git config --global url."https://github.com/".insteadOf "git@github.com:"
-          git config --global --add url."https://github.com/".insteadOf "ssh://git@github.com/"
+        run: git config --global url."https://github.com".insteadOf "ssh://git@github.com"
 
       - uses: actions/checkout@v7
         with:

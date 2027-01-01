@@ -1,0 +1,261 @@
+#!/usr/bin/env bash
+# desc: pick which outdated flake inputs to update, one at a time
+# flag: --help:show help
+
+set -euo pipefail
+
+DOTFILES="${DOTFILES:-${NH_FLAKE:-$HOME/dotfiles}}"
+
+# Field separator. Unlike tabs, read keeps empty fields between these.
+SEP=$'\x1f'
+
+# Colors, disabled when not writing to a terminal or when NO_COLOR is set.
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    BOLD=$'\e[1m' DIM=$'\e[2m' RED=$'\e[31m' GREEN=$'\e[32m'
+    YELLOW=$'\e[33m' CYAN=$'\e[36m' RESET=$'\e[0m'
+else
+    BOLD='' DIM='' RED='' GREEN='' YELLOW='' CYAN='' RESET=''
+fi
+
+usage() {
+    cat <<EOT
+Usage: flake-update
+
+Check the flake inputs in $DOTFILES for updates and ask about each outdated one.
+
+  -h, --help   show this help
+EOT
+}
+
+die() {
+    printf '%s\n' "${RED}error: $1${RESET}" >&2
+    exit 1
+}
+
+# Prints one line per input, in flake.nix order:
+# name, source, type, url, ref, locked rev or url, locked date
+list_inputs() {
+    # Nix sorts attribute names, so recover the order from their positions.
+    # shellcheck disable=SC2016
+    nix eval --json --file flake.nix inputs --apply '
+      inputs: let
+        line = name: (builtins.unsafeGetAttrPos name inputs).line;
+        names = builtins.filter (name: inputs.${name} ? url) (builtins.attrNames inputs);
+      in
+        map (name: rec {
+          inherit name;
+          inherit (inputs.${name}) url;
+          ref = builtins.parseFlakeRef url;
+        })
+        (builtins.sort (a: b: line a < line b) names)
+    ' | jq -r --arg sep "$SEP" --slurpfile lock flake.lock '
+        $lock[0].nodes as $nodes
+        | .[]
+        | ($nodes[$nodes.root.inputs[.name] // ""].locked // {}) as $locked
+        | (if .ref.type == "github"
+           then ["git", "https://github.com/\(.ref.owner)/\(.ref.repo)"]
+           else [.ref.type, .ref.url] end) as $remote
+        | [.name, .url, $remote[], .ref.rev // .ref.ref // "HEAD",
+           $locked.rev // $locked.url, $locked.lastModified]
+        | map(. // "" | tostring) | join($sep)
+    '
+}
+
+day() {
+    date -u -d "@$1" +%F
+}
+
+# Nix locks the immutable url that a tarball server advertises, if any.
+immutable_url() {
+    curl -fsSIL -m 15 "$1" | sed -nE 's/^link: *<([^>]+)>.*rel="?immutable.*/\1/Ip' | grep -m1 .
+}
+
+# Prints the latest release if it's newer than the given version. Fails if
+# there are no releases.
+newer_release() {
+    local repo="$1" version="$2" latest
+    latest="$(curl -fsS -m 15 -o /dev/null -w '%{redirect_url}' "$repo/releases/latest")"
+    [[ $latest == */releases/tag/* ]] || return 1
+    latest="${latest##*/releases/tag/}"
+    if [ "$(printf '%s\n' "$version" "$latest" | sort -V | tail -n1)" != "$version" ]; then
+        echo "$latest"
+    fi
+}
+
+# The checks run with set -e, so any failure leaves their output empty, which
+# means the input couldn't be checked. Otherwise they print:
+# available change (empty when up to date), link to what changed,
+# new url if flake.nix needs editing, note about the pinned version
+result() {
+    local IFS="$SEP"
+    echo "$*"
+}
+
+check_git() {
+    local source="$1" url="${2%/}" ref="$3" old="$4" old_date="$5"
+    local repo new new_date latest change='' link='' new_source='' note=''
+
+    # Without trees or history this downloads a single commit object.
+    repo="$(mktemp -d -p "$tmp")"
+    git init -q --bare "$repo"
+    GIT_TERMINAL_PROMPT=0 timeout 15 git -C "$repo" fetch -q --depth=1 --filter=tree:0 "$url" "$ref"
+    read -r new new_date < <(git -C "$repo" log -1 --format='%H %ct' FETCH_HEAD)
+
+    if grep -q "tag '" "$repo/FETCH_HEAD"; then
+        if ! latest="$(newer_release "$url" "$ref")"; then
+            note="$ref, couldn't find the latest release"
+        elif [ -n "$latest" ]; then
+            new_source="${source%"$ref"*}$latest${source##*"$ref"}"
+            result "$ref → $latest" "$url/releases" "$new_source" ''
+            return
+        fi
+    fi
+
+    if [ -z "$old" ]; then
+        change="not locked → $(day "$new_date")"
+    elif [ "$new" != "$old" ]; then
+        change="$(day "$old_date") → $(day "$new_date")"
+        change+=" ($(printf '%+d' $((new_date / 86400 - old_date / 86400)))d)"
+        if [[ $url =~ ^https://(github\.com|codeberg\.org)/ ]]; then
+            link="$url/compare/$old...$new"
+        fi
+    fi
+    result "$change" "$link" '' "$note"
+}
+
+check_tarball() {
+    local url="$1" old="${2:-not locked}" new change='' note=''
+    local repo version file latest new_source
+
+    if [[ $url =~ ^(https://github\.com/[^/]+/[^/]+)/releases/download/([^/]+)/(.+)$ ]]; then
+        new="$url" repo="${BASH_REMATCH[1]}" version="${BASH_REMATCH[2]}" file="${BASH_REMATCH[3]}"
+        if ! latest="$(newer_release "$repo" "$version")"; then
+            note="$version, couldn't find the latest release"
+        elif [ -n "$latest" ]; then
+            # File names often leave out the tag's v prefix.
+            file="${file//"${version#v}"/"${latest#v}"}"
+            new_source="$repo/releases/download/$latest/$file"
+            if curl -fsSIL -m 15 -o /dev/null "$new_source"; then
+                result "$version → $latest" "$repo/releases" "$new_source" ''
+                return
+            fi
+            note="$version, $latest is out but has no file named $file"
+        fi
+    else
+        new="$(immutable_url "$url")"
+    fi
+
+    [ "$new" = "$old" ] || change="${old##*/} → ${new##*/}"
+    result "$change" '' '' "$note"
+}
+
+check() {
+    local source type url ref old old_date
+    IFS="$SEP" read -r _ source type url ref old old_date <<<"$1"
+    case "$type" in
+        git) check_git "$source" "$url" "$ref" "$old" "$old_date" ;;
+        tarball) check_tarball "$url" "$old" ;;
+    esac
+}
+
+# The flake.nix backup only exists while an update is unfinished.
+cleanup() {
+    if [ -f "$tmp/flake.nix" ] && ! cmp -s "$tmp/flake.nix" flake.nix; then
+        cp "$tmp/flake.nix" flake.nix
+        printf '\n%s\n' "${RED}Update didn't finish, restored flake.nix${RESET}" >&2
+    fi
+    rm -rf "$tmp"
+}
+
+case "${1:-}" in
+    '') ;;
+    -h | --help) usage; exit 0 ;;
+    *) usage >&2; die "unknown argument: $1" ;;
+esac
+
+cd "$DOTFILES" 2>/dev/null || die "can't open $DOTFILES"
+[ -f flake.nix ] || die "no flake.nix in $DOTFILES"
+jq -e '.nodes.root' flake.lock >/dev/null 2>&1 ||
+    die "$DOTFILES/flake.lock is missing or invalid, 'nix flake lock' can create it"
+
+tmp="$(mktemp -d)"
+trap cleanup EXIT
+
+rows="$(list_inputs)" || die "couldn't read the inputs from $DOTFILES/flake.nix"
+mapfile -t rows <<<"$rows"
+
+printf '%s\n' "${DIM}Checking ${#rows[@]} inputs...${RESET}"
+for row in "${rows[@]}"; do
+    check "$row" >"$tmp/${row%%"$SEP"*}" 2>/dev/null &
+done
+wait
+
+current='' notes='' outdated=()
+for row in "${rows[@]}"; do
+    IFS="$SEP" read -r name source _ <<<"$row"
+    IFS="$SEP" read -r change link new_source note <"$tmp/$name" ||
+        change="${RED}couldn't check for updates"
+    if [ -n "$new_source" ] && ! grep -qF "\"$source\"" flake.nix; then
+        note="$change, but flake.nix builds its url from parts"
+        change=''
+    fi
+    if [ -n "$change" ]; then
+        outdated+=("$name$SEP$source$SEP$change$SEP$link$SEP$new_source")
+    elif [ -z "$note" ]; then
+        current+=", $name"
+    fi
+    [ -z "$note" ] || notes+="  ${BOLD}$name${RESET} $note"$'\n'
+done
+
+[ -z "$current" ] || printf '\n%s\n' "${GREEN}Up to date:${RESET} ${current:2}"
+[ -z "$notes" ] || printf '\n%s\n%s' "${CYAN}Pinned, check by hand:${RESET}" "$notes"
+echo
+
+if [ "${#outdated[@]}" -eq 0 ]; then
+    echo "Nothing to update."
+    exit 0
+fi
+
+printf '%s\n\n' "${DIM}y = update, n/enter = skip, d = see what changed, q = skip the rest, ctrl-c = abort${RESET}"
+
+picked=()
+declare -A new_sources=()
+for i in "${!outdated[@]}"; do
+    IFS="$SEP" read -r name source change link new_source <<<"${outdated[i]}"
+    printf '%s\n' "${DIM}[$((i + 1))/${#outdated[@]}]${RESET} ${BOLD}$name${RESET} ${YELLOW}$change${RESET} ${DIM}$source${RESET}"
+    while true; do
+        # The carriage return redraws the prompt in place after an unknown key.
+        read -rsn1 -p $'\r  update? [y/N/d/q] ' key || key=q
+        case "$key" in
+            y | Y)
+                echo "${GREEN}yes${RESET}"
+                picked+=("$name")
+                [ -z "$new_source" ] || new_sources[$source]="$new_source"
+                break
+                ;;
+            n | N | '') echo "${DIM}no${RESET}"; break ;;
+            q) echo "${DIM}skipping the rest${RESET}"; break 2 ;;
+            d) # Lowercase only, since the left arrow key ends in D.
+                echo "${DIM}${link:-no link available}${RESET}"
+                [ -z "$link" ] || xdg-open "$link" &>/dev/null &
+                ;;
+        esac
+    done
+done
+echo
+
+if [ "${#picked[@]}" -eq 0 ]; then
+    echo "Nothing picked."
+    exit 0
+fi
+
+printf '%s\n' "${BOLD}Updating ${picked[*]}${RESET}"
+cp flake.nix flake.lock "$tmp"
+flake="$(<flake.nix)"
+for source in "${!new_sources[@]}"; do
+    flake="${flake//"\"$source\""/"\"${new_sources[$source]}\""}"
+done
+printf '%s\n' "$flake" >flake.nix
+nix flake update "${picked[@]}"
+rm "$tmp/flake.nix"
+! cmp -s flake.lock "$tmp/flake.lock" || echo "No changes, flake.lock was already up to date."

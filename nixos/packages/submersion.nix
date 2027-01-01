@@ -27,6 +27,7 @@
         libsecret
         libsoup_3
         webkitgtk_4_1
+        mpv-unwrapped
         zlib
         stdenv.cc.cc.lib
       ];
